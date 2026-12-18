@@ -140,6 +140,24 @@ describe("itemsToProcess", () => {
     const kept = itemsToProcess([complete, noDOI, noAbstract, attachment]);
     expect(kept.map((i) => i.id)).toEqual([2, 3]);
   });
+
+  it("skips types the sources do not cover unless they already have a DOI", () => {
+    const page = makeItem({ id: 1, itemType: "webpage" });
+    const slides = makeItem({ id: 2, itemType: "presentation" });
+    const pageWithDOI = makeItem({
+      id: 3,
+      itemType: "webpage",
+      fields: { DOI: "10.1/c" },
+    });
+    const report = makeItem({ id: 4, itemType: "report" });
+    const staleTag = makeItem({
+      id: 5,
+      itemType: "webpage",
+      tags: [TAG_NO_DOI],
+    });
+    const kept = itemsToProcess([page, slides, pageWithDOI, report, staleTag]);
+    expect(kept.map((i) => i.id)).toEqual([3, 4, 5]);
+  });
 });
 
 describe("DOI action", () => {
@@ -196,6 +214,22 @@ describe("DOI action", () => {
     await run([item], h);
     expect(item.hasTag(TAG_NO_DOI)).toBe(false);
     expect(item.saves).toBe(1);
+  });
+
+  it("clears a stale tag from a type the sources do not cover without a lookup", async () => {
+    const h = makeHarness();
+    const source = doiSource("A", null);
+    h.lookups.doiCascade.push(source);
+    const page = makeItem({
+      itemType: "webpage",
+      fields: { title },
+      tags: [TAG_NO_DOI],
+    });
+    const { result } = await run([page], h);
+    expect(source.find).not.toHaveBeenCalled();
+    expect(page.hasTag(TAG_NO_DOI)).toBe(false);
+    expect(page.saves).toBe(1);
+    expect(result.taggedNoDOI).toBe(0);
   });
 
   it("tags an item no source has a DOI for", async () => {

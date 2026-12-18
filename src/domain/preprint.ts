@@ -54,10 +54,46 @@ export const hasDOI = (item: ZoteroItem): boolean => getDOI(item) !== null;
 const hasAbstract = (item: ZoteroItem): boolean =>
   !!item.getField("abstractNote")?.trim();
 
+// Item types the DOI sources do not cover. Zotero gives every regular type a DOI
+// field. The sources index scholarly works, however. A search for a web page, a
+// news story or a slide deck therefore finds nothing. A "No DOI" tag on such an
+// item would describe the sources' coverage rather than the item. An item of
+// these types that already has a DOI is still used.
+const NO_DOI_LOOKUP_TYPES = new Set([
+  "artwork",
+  "audioRecording",
+  "bill",
+  "blogPost",
+  "case",
+  "email",
+  "film",
+  "forumPost",
+  "hearing",
+  "instantMessage",
+  "interview",
+  "letter",
+  "map",
+  "newspaperArticle",
+  "patent",
+  "podcast",
+  "presentation",
+  "radioBroadcast",
+  "statute",
+  "tvBroadcast",
+  "videoRecording",
+  "webpage",
+]);
+
+// Whether a missing DOI is worth searching the sources for.
+export const isDOILookupType = (item: ZoteroItem): boolean =>
+  !NO_DOI_LOOKUP_TYPES.has(item.itemType);
+
 // A regular item without a DOI or without an abstract, which is what the DOI and
-// abstract action can fill.
+// abstract action can fill. An item without a DOI needs a type the sources
+// cover. The abstract lookup needs the DOI.
 export const lacksDOIOrAbstract = (item: ZoteroItem): boolean =>
-  item.isRegularItem() && !(hasDOI(item) && hasAbstract(item));
+  item.isRegularItem() &&
+  (hasDOI(item) ? !hasAbstract(item) : isDOILookupType(item));
 
 export function extractArxivId(item: ZoteroItem): string | null {
   const url = item.getField("url") ?? "";

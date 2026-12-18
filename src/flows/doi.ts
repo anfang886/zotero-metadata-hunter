@@ -2,6 +2,7 @@ import {
   getDOI,
   hasDOI,
   isPreprint,
+  isDOILookupType,
   isPublishedDOI,
   lacksDOIOrAbstract,
 } from "../domain/preprint";
@@ -132,6 +133,13 @@ async function resolveDOI(
     return { doi: existing, isNew: false, abstract: null };
   }
 
+  // The sources cannot find a DOI for this type. A run only clears a tag left by
+  // an earlier version that searched every type.
+  if (!isDOILookupType(item)) {
+    edit.dirty = removeFailureTags(item, [TAG_NO_DOI]) || edit.dirty;
+    return { doi: null, isNew: false, abstract: null };
+  }
+
   const lookup = await findDOIForItem(deps, item);
   recordSourceFailures(stats.sourceFailures, lookup.failedSources);
   if (lookup.result) {
@@ -194,9 +202,14 @@ const newDOIStats = (): DOIResultStats => ({
   taggedNoDOI: 0,
 });
 
-// Regular items without a DOI or without an abstract.
+// A regular item of a type the sources do not cover, still tagged "No DOI" by an
+// earlier version. A run picks it up to clear the tag.
+const hasStaleNoDOITag = (item: ZoteroItem): boolean =>
+  item.isRegularItem() && !isDOILookupType(item) && item.hasTag(TAG_NO_DOI);
+
+// Regular items without a DOI or without an abstract, plus stale tags to clear.
 export const itemsToProcess = (items: ZoteroItem[]): ZoteroItem[] =>
-  items.filter(lacksDOIOrAbstract);
+  items.filter((item) => lacksDOIOrAbstract(item) || hasStaleNoDOITag(item));
 
 function summaryKey(r: DOIResultStats): string {
   if (r.cancelled) return "find-doi-cancelled";

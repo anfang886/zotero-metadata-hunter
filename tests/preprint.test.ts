@@ -3,6 +3,7 @@ import {
   extractArxivId,
   getDOI,
   hasDOI,
+  isDOILookupType,
   isPreprint,
   isPublishedDOI,
   isPublishedVenue,
@@ -84,6 +85,16 @@ describe("DOI helpers", () => {
   it("reads empty and the dash as no DOI", () => {
     expect(getDOI(makeItem({ fields: { DOI: " - " } }))).toBeNull();
     expect(hasDOI(makeItem())).toBe(false);
+  });
+
+  it("searches DOIs only for types the sources cover", () => {
+    expect(isDOILookupType(makeItem())).toBe(true);
+    expect(isDOILookupType(makeItem({ itemType: "report" }))).toBe(true);
+    expect(isDOILookupType(makeItem({ itemType: "webpage" }))).toBe(false);
+    expect(isDOILookupType(makeItem({ itemType: "newspaperArticle" }))).toBe(
+      false,
+    );
+    expect(isDOILookupType(makeItem({ itemType: "presentation" }))).toBe(false);
   });
 
   it("returns the trimmed DOI", () => {

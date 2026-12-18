@@ -202,6 +202,21 @@ describe("enrichItemMetadata", () => {
     expect(unchanged.tags.size).toBe(0);
   });
 
+  it("does not search a type the sources do not cover and clears its stale tag", async () => {
+    const h = makeHarness();
+    const source = doiSource("A", null);
+    h.lookups.doiCascade.push(source);
+    const page = sparse({
+      itemType: "webpage",
+      fields: { title },
+      tags: [TAG_NO_DOI],
+    });
+    expect(await enrichItemMetadata(h.deps, page)).toEqual({ skipped: true });
+    expect(source.find).not.toHaveBeenCalled();
+    expect(page.hasTag(TAG_NO_DOI)).toBe(false);
+    expect(page.saves).toBe(1);
+  });
+
   it("will not use an arXiv DOI on a published item without a better one", async () => {
     const h = makeHarness();
     const item = sparse({

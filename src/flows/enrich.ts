@@ -1,4 +1,9 @@
-import { getDOI, isEnrichable, isPublishedDOI } from "../domain/preprint";
+import {
+  getDOI,
+  isDOILookupType,
+  isEnrichable,
+  isPublishedDOI,
+} from "../domain/preprint";
 import { enrichItemFromMetadata, type NormalizedRecord } from "../domain/merge";
 import type { ZoteroItem } from "../types";
 import type { Params, Translate } from "../utils/locale";
@@ -72,6 +77,12 @@ async function obtainDOI(
 ): Promise<Step<string>> {
   const existing = getDOI(item);
   if (existing) return { value: existing };
+  // The sources cannot find a DOI for this type. A tag left by an earlier version
+  // is cleared. No new one is set.
+  if (!isDOILookupType(item)) {
+    if (removeFailureTags(item, [TAG_NO_DOI])) await item.saveTx();
+    return { outcome: { skipped: true } };
+  }
 
   const lookup = await findDOIForItem(deps, item);
   if (!lookup.result) {
